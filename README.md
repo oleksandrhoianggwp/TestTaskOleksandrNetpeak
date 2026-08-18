@@ -17,7 +17,7 @@ CSV input
 
 The LLM boundary is isolated from orchestration so unit tests use a fake classifier and never spend API quota. `clarification_questions` extends the required schema with practical questions an AI Solutions engineer can send back when a request is too vague to start.
 
-Processing is sequential by design. For this small inbox export, it keeps rate-limit behavior, ordering, and error handling easy to review.
+Requests are processed asynchronously with a small bounded concurrency limit. The default is three in-flight request workflows, and output ordering still matches the CSV.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ Processing is sequential by design. For this small inbox export, it keeps rate-l
 - A Gemini API key in `GEMINI_API_KEY`
 - Docker 20.10+ only for the container workflow
 
-The implementation uses Google's current `google-genai` SDK and defaults to the stable lightweight `gemini-3.5-flash-lite` model. Override the model without code changes through `GEMINI_MODEL`.
+The implementation uses Google's current `google-genai` SDK and defaults to the lightweight `gemini-3.1-flash-lite` model. Override the model without code changes through `GEMINI_MODEL`.
 
 ## Environment
 
@@ -43,7 +43,7 @@ Copy-Item .env.example .env
 
 ```dotenv
 GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
 `.env` is ignored by Git. Never commit or bake a real key into an image.
@@ -84,6 +84,20 @@ Use custom paths when needed:
 
 ```bash
 python -m request_triage --input data/input_requests.csv --output-dir output
+```
+
+Control the number of concurrent Gemini requests when needed:
+
+```bash
+python -m request_triage --concurrency 3
+```
+
+The accepted range is `1` to `10`; use `1` for sequential processing when working with a restrictive quota.
+
+If the Gemini project has a low requests-per-minute limit, pace all initial calls and retries globally while keeping async execution:
+
+```bash
+python -m request_triage --concurrency 3 --requests-per-minute 4
 ```
 
 The CLI prints one short progress line per request and a final success/failure count. It exits with code `1` when one or more rows ultimately fail, while still writing every row to the artifacts. Configuration or input errors use exit code `2`.
@@ -152,7 +166,7 @@ Structured output reduces malformed responses but does not make the provider inf
 
 ### Large volumes
 
-The current sequential implementation is appropriate for the supplied 18-row dataset. At higher scale it would need bounded concurrency, provider-aware rate limiting, durable checkpoints, and resumable processing.
+The current bounded async implementation is appropriate for the supplied 18-row dataset. At higher scale it would still need provider-aware adaptive rate limiting, durable checkpoints, and resumable processing. Gemini Batch API is a reasonable paid-tier option for large, non-urgent workloads, but it is not available on the free tier and targets completion within 24 hours.
 
 ### LLM nondeterminism
 
@@ -164,11 +178,11 @@ Cost grows with request count and with the size of the prompt and source text. T
 
 ## What I would do next
 
-- Add bounded concurrency with rate-limit awareness for larger exports.
+- Add adaptive rate-limit handling based on provider response headers.
 - Persist checkpoints so interrupted runs can resume safely.
 - Add metrics for latency, retries, failures, and token usage.
 - Move taxonomy and department normalization into reviewed configuration.
 - Add a human-review queue for ambiguous or high-impact requests.
 - Integrate Google Sheets or Telegram only if those delivery channels become real requirements.
 
-Google Sheets, Telegram delivery, and async/batch processing are intentionally not implemented in this version; they would add complexity without improving the core 18-row evaluation.
+Async processing is implemented with bounded concurrency. Google Sheets, Telegram delivery, and provider batch jobs are intentionally not implemented; Gemini's async request API gives immediate per-row results and keeps retry handling straightforward for this dataset. Native Batch API would also require enabling paid billing, which is unnecessary for 18 rows.
