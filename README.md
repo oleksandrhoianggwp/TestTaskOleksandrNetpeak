@@ -25,7 +25,7 @@ Requests are processed asynchronously with a small bounded concurrency limit. Th
 - A Gemini API key in `GEMINI_API_KEY`
 - Docker 20.10+ only for the container workflow
 
-The implementation uses Google's current `google-genai` SDK and defaults to the stable `gemini-3.5-flash` model. Override the model without code changes through `GEMINI_MODEL`.
+The implementation uses Google's current `google-genai` SDK and defaults to the lightweight `gemini-3.1-flash-lite` model. Override the model without code changes through `GEMINI_MODEL`.
 
 ## Environment
 
@@ -43,7 +43,7 @@ Copy-Item .env.example .env
 
 ```dotenv
 GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-3.5-flash
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
 `.env` is ignored by Git. Never commit or bake a real key into an image.
@@ -166,7 +166,7 @@ Structured output reduces malformed responses but does not make the provider inf
 
 ### Large volumes
 
-The current bounded async implementation is appropriate for the supplied 18-row dataset. At higher scale it would still need provider-aware adaptive rate limiting, durable checkpoints, and resumable processing.
+The current bounded async implementation is appropriate for the supplied 18-row dataset. At higher scale it would still need provider-aware adaptive rate limiting, durable checkpoints, and resumable processing. Gemini Batch API is a reasonable paid-tier option for large, non-urgent workloads, but it is not available on the free tier and targets completion within 24 hours.
 
 ### LLM nondeterminism
 
@@ -185,4 +185,4 @@ Cost grows with request count and with the size of the prompt and source text. T
 - Add a human-review queue for ambiguous or high-impact requests.
 - Integrate Google Sheets or Telegram only if those delivery channels become real requirements.
 
-Async processing is implemented with bounded concurrency. Google Sheets, Telegram delivery, and provider batch jobs are intentionally not implemented; Gemini's async request API gives immediate per-row results and keeps retry handling straightforward for this dataset.
+Async processing is implemented with bounded concurrency. Google Sheets, Telegram delivery, and provider batch jobs are intentionally not implemented; Gemini's async request API gives immediate per-row results and keeps retry handling straightforward for this dataset. Native Batch API would also require enabling paid billing, which is unnecessary for 18 rows.
