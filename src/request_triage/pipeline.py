@@ -14,6 +14,35 @@ from request_triage.models import ProcessedRequest, SourceRequest, StructuredAna
 ProgressCallback = Callable[[SourceRequest], None]
 SleepFunction = Callable[[float], None]
 AsyncSleepFunction = Callable[[float], Awaitable[None]]
+AsyncBeforeAttempt = Callable[[], Awaitable[None]]
+
+
+class AsyncRateLimiter:
+    """Space API attempts evenly to respect a configured requests-per-minute cap."""
+
+    def __init__(
+        self,
+        requests_per_minute: int,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: AsyncSleepFunction = asyncio.sleep,
+    ) -> None:
+        if requests_per_minute < 1:
+            raise ValueError("requests_per_minute must be positive")
+        self._interval = 60.0 / requests_per_minute
+        self._clock = clock
+        self._sleep = sleep
+        self._next_start = 0.0
+        self._lock = asyncio.Lock()
+
+    async def wait(self) -> None:
+        async with self._lock:
+            now = self._clock()
+            scheduled = max(now, self._next_start)
+            delay = scheduled - now
+            self._next_start = scheduled + self._interval
+        if delay > 0:
+            await self._sleep(delay)
 
 
 def process_request(
@@ -79,6 +108,7 @@ async def process_request_async(
     max_attempts: int = 3,
     sleep: AsyncSleepFunction = asyncio.sleep,
     backoff_seconds: float = 0.5,
+    before_attempt: AsyncBeforeAttempt | None = None,
 ) -> ProcessedRequest:
     if max_attempts < 1 or max_attempts > 3:
         raise ValueError("max_attempts must be between 1 and 3")
@@ -87,6 +117,8 @@ async def process_request_async(
     last_error = "LLM processing failed"
 
     for attempt in range(1, max_attempts + 1):
+        if before_attempt:
+            await before_attempt()
         try:
             raw_response = await classifier.classify(request, validation_feedback)
             analysis = StructuredAnalysis.model_validate_json(raw_response)
@@ -110,14 +142,22 @@ async def process_requests_async(
     requests: Iterable[SourceRequest],
     *,
     concurrency: int = 3,
+    requests_per_minute: int | None = None,
     max_attempts: int = 3,
     on_progress: ProgressCallback | None = None,
     sleep: AsyncSleepFunction = asyncio.sleep,
 ) -> list[ProcessedRequest]:
     if concurrency < 1 or concurrency > 10:
         raise ValueError("concurrency must be between 1 and 10")
+    if requests_per_minute is not None and requests_per_minute < 1:
+        raise ValueError("requests_per_minute must be positive")
 
     semaphore = asyncio.Semaphore(concurrency)
+    rate_limiter = (
+        AsyncRateLimiter(requests_per_minute, sleep=sleep)
+        if requests_per_minute is not None
+        else None
+    )
 
     async def process_bounded(request: SourceRequest) -> ProcessedRequest:
         async with semaphore:
@@ -128,6 +168,7 @@ async def process_requests_async(
                 request,
                 max_attempts=max_attempts,
                 sleep=sleep,
+                before_attempt=rate_limiter.wait if rate_limiter else None,
             )
 
     tasks = [process_bounded(request) for request in requests]

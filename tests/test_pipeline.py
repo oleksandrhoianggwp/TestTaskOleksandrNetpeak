@@ -4,6 +4,7 @@ import json
 from request_triage.llm import LLMServiceError
 from request_triage.models import SourceRequest
 from request_triage.pipeline import (
+    AsyncRateLimiter,
     process_request,
     process_request_async,
     process_requests_async,
@@ -156,3 +157,26 @@ def test_async_processing_is_bounded_and_preserves_input_order() -> None:
     assert [result.analysis.short_summary for result in results if result.analysis] == [
         request.id for request in requests
     ]
+
+
+def test_async_rate_limiter_spaces_attempts_without_real_waiting() -> None:
+    now = [100.0]
+    delays: list[float] = []
+
+    def clock() -> float:
+        return now[0]
+
+    async def fake_sleep(delay: float) -> None:
+        delays.append(delay)
+        now[0] += delay
+
+    limiter = AsyncRateLimiter(30, clock=clock, sleep=fake_sleep)
+
+    async def run() -> None:
+        await limiter.wait()
+        await limiter.wait()
+        await limiter.wait()
+
+    asyncio.run(run())
+
+    assert delays == [2.0, 2.0]

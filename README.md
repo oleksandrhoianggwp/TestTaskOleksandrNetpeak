@@ -25,7 +25,7 @@ Requests are processed asynchronously with a small bounded concurrency limit. Th
 - A Gemini API key in `GEMINI_API_KEY`
 - Docker 20.10+ only for the container workflow
 
-The implementation uses Google's current `google-genai` SDK and defaults to the stable lightweight `gemini-3.5-flash-lite` model. Override the model without code changes through `GEMINI_MODEL`.
+The implementation uses Google's current `google-genai` SDK and defaults to the stable `gemini-3.5-flash` model. Override the model without code changes through `GEMINI_MODEL`.
 
 ## Environment
 
@@ -43,7 +43,7 @@ Copy-Item .env.example .env
 
 ```dotenv
 GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-3.5-flash
 ```
 
 `.env` is ignored by Git. Never commit or bake a real key into an image.
@@ -93,6 +93,12 @@ python -m request_triage --concurrency 3
 ```
 
 The accepted range is `1` to `10`; use `1` for sequential processing when working with a restrictive quota.
+
+If the Gemini project has a low requests-per-minute limit, pace all initial calls and retries globally while keeping async execution:
+
+```bash
+python -m request_triage --concurrency 3 --requests-per-minute 4
+```
 
 The CLI prints one short progress line per request and a final success/failure count. It exits with code `1` when one or more rows ultimately fail, while still writing every row to the artifacts. Configuration or input errors use exit code `2`.
 

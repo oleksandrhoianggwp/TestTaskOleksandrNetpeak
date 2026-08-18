@@ -39,6 +39,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=3,
         help="maximum concurrent Gemini requests, 1-10 (default: 3)",
     )
+    parser.add_argument(
+        "--requests-per-minute",
+        type=_positive_integer,
+        default=None,
+        help="optional global API attempt rate cap",
+    )
     return parser
 
 
@@ -61,6 +67,7 @@ async def _run(args: argparse.Namespace) -> int:
                 classifier,
                 requests,
                 concurrency=args.concurrency,
+                requests_per_minute=args.requests_per_minute,
                 max_attempts=settings.max_attempts,
                 on_progress=_show_progress,
             )
@@ -89,3 +96,13 @@ def _bounded_concurrency(value: str) -> int:
     if concurrency < 1 or concurrency > 10:
         raise argparse.ArgumentTypeError("concurrency must be between 1 and 10")
     return concurrency
+
+
+def _positive_integer(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("value must be an integer") from exc
+    if number < 1:
+        raise argparse.ArgumentTypeError("value must be positive")
+    return number
