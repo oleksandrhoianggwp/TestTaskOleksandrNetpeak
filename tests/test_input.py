@@ -28,4 +28,3 @@ def test_empty_raw_text_is_preserved(tmp_path: Path) -> None:
     )
 
     assert read_requests(csv_path)[0].raw_text == ""
-

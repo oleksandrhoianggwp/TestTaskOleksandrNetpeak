@@ -30,4 +30,3 @@ def load_settings() -> Settings:
 
     model = os.getenv("GEMINI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     return Settings(api_key=api_key, model=model)
-

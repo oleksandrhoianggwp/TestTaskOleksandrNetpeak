@@ -51,4 +51,3 @@ def read_requests(path: Path) -> list[SourceRequest]:
             seen_ids.add(request.id)
             requests.append(request)
     return requests
-

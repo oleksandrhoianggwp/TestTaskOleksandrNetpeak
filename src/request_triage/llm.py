@@ -76,4 +76,3 @@ class GeminiClassifier:
 def _compact_error(message: str, limit: int = 240) -> str:
     compact = " ".join(message.split())
     return compact if len(compact) <= limit else f"{compact[: limit - 3]}..."
-

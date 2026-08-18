@@ -78,4 +78,3 @@ def _validation_feedback(exc: ValidationError | json.JSONDecodeError) -> str:
             messages.append(f"{field}: {issue['msg']}")
         return "; ".join(messages)
     return f"response: invalid JSON near character {exc.pos}"
-

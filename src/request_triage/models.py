@@ -111,4 +111,3 @@ class ProcessedRequest(StrictModel):
 class ProcessingRun(StrictModel):
     model: NonEmptyText
     results: list[ProcessedRequest]
-

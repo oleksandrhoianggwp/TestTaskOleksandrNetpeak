@@ -36,4 +36,3 @@ def build_request_prompt(
             ]
         )
     return "\n".join(parts)
-
